@@ -761,6 +761,37 @@ describe("GmailProvider.getThreadsWithQuery", () => {
     );
   });
 
+  it("fetches only the threads excludeThreadIds keeps, and keeps the page token", async () => {
+    vi.spyOn(gmailThreadModule, "getThreadsWithNextPageToken").mockResolvedValue({
+      threads: [{ id: "done-thread" }, { id: "new-thread" }],
+      nextPageToken: "next-page",
+    });
+    const batch = vi
+      .spyOn(gmailThreadModule, "getThreadsBatch")
+      .mockResolvedValue([
+        {
+          id: "new-thread",
+          messages: [
+            { id: "new-message", labelIds: ["INBOX"], payload: { headers: [] } },
+          ],
+        },
+      ]);
+    const oauth = new auth.OAuth2();
+    oauth.setCredentials({ access_token: "access-token" });
+    const provider = new GmailProvider(new gmail_v1.Gmail({ auth: oauth }));
+    const excludeThreadIds = vi.fn(async () => new Set(["done-thread"]));
+
+    const result = await provider.getThreadsWithQuery({
+      query: { type: "inbox" },
+      excludeThreadIds,
+    });
+
+    expect(excludeThreadIds).toHaveBeenCalledWith(["done-thread", "new-thread"]);
+    expect(batch.mock.calls.at(-1)?.[0]).toEqual(["new-thread"]);
+    expect(result.threads.map(({ id }) => id)).toEqual(["new-thread"]);
+    expect(result.nextPageToken).toBe("next-page");
+  });
+
   it("filters domain candidates on the same inbox message and continues paging", async () => {
     const list = vi
       .spyOn(gmailThreadModule, "getThreadsWithNextPageToken")

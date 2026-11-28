@@ -77,6 +77,7 @@ export const GET = withEmailProvider(
         emailAccountId,
         emailProvider,
         messageFormat: view === "list" ? "metadata" : "full",
+        excludeProcessed: searchParams.get("excludeProcessed") === "true",
       });
       return NextResponse.json(
         view === "list" ? toListThreads(threads) : threads,

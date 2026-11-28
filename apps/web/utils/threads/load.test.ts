@@ -46,6 +46,58 @@ describe("loadThreads", () => {
     expect(result.threads).toEqual([]);
   });
 
+  it("asks the provider to leave out processed threads when excludeProcessed is set", async () => {
+    const emailProvider = {
+      getThreadsWithQuery: vi.fn().mockResolvedValue({
+        threads: [],
+        nextPageToken: "next",
+      }),
+    };
+    prisma.executedRule.findMany.mockResolvedValue([
+      { threadId: "done-thread" },
+    ] as never);
+
+    const result = await loadThreads({
+      query: { type: "inbox" },
+      emailAccountId: "account-1",
+      emailProvider: emailProvider as never,
+      messageFormat: "full",
+      excludeProcessed: true,
+    });
+
+    const options = emailProvider.getThreadsWithQuery.mock.calls[0]?.[0];
+    const excluded = await options.excludeThreadIds(["done-thread", "new-thread"]);
+    expect([...excluded]).toEqual(["done-thread"]);
+    expect(prisma.executedRule.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          emailAccountId: "account-1",
+          threadId: { in: ["done-thread", "new-thread"] },
+        },
+      }),
+    );
+    expect(result.nextPageToken).toBe("next");
+  });
+
+  it("fetches every thread when excludeProcessed is not set", async () => {
+    const emailProvider = {
+      getThreadsWithQuery: vi.fn().mockResolvedValue({
+        threads: [],
+        nextPageToken: null,
+      }),
+    };
+
+    await loadThreads({
+      query: { type: "inbox" },
+      emailAccountId: "account-1",
+      emailProvider: emailProvider as never,
+      messageFormat: "full",
+    });
+
+    const options = emailProvider.getThreadsWithQuery.mock.calls[0]?.[0];
+    expect(options.excludeThreadIds).toBeUndefined();
+  });
+
   it("keeps separate plans for executions whose rules were deleted", async () => {
     const emailProvider = {
       getThreadsWithQuery: vi.fn().mockResolvedValue({

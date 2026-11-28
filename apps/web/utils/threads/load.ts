@@ -29,11 +29,16 @@ export async function loadThreads({
   emailAccountId,
   emailProvider,
   messageFormat,
+  excludeProcessed = false,
 }: {
   query: ThreadsQuery;
   emailAccountId: string;
   emailProvider: EmailProvider;
   messageFormat: "full" | "metadata";
+  // Leave out threads with any rule result, before they are fetched: the same
+  // threads the bulk run drops (no plan) after fetching them. A page can then
+  // come back with fewer threads, or none, and still carry nextPageToken.
+  excludeProcessed?: boolean;
 }) {
   const maxResults = query.limit || 50;
   const pageToken = query.nextPageToken || undefined;
@@ -44,6 +49,12 @@ export async function loadThreads({
     maxResults,
     pageToken,
     messageFormat,
+    ...(excludeProcessed
+      ? {
+          excludeThreadIds: (threadIds: string[]) =>
+            findProcessedThreadIds({ emailAccountId, threadIds }),
+        }
+      : {}),
   });
 
   const threadIds = threads.map((thread) => thread.id);
@@ -98,6 +109,22 @@ export async function loadThreads({
     threads: threadsWithPlans.filter(isDefined),
     nextPageToken,
   };
+}
+
+async function findProcessedThreadIds({
+  emailAccountId,
+  threadIds,
+}: {
+  emailAccountId: string;
+  threadIds: string[];
+}): Promise<Set<string>> {
+  if (!threadIds.length) return new Set();
+  const rows = await prisma.executedRule.findMany({
+    where: { emailAccountId, threadId: { in: threadIds } },
+    select: { threadId: true },
+    distinct: ["threadId"],
+  });
+  return new Set(rows.map((row) => row.threadId).filter(isDefined));
 }
 
 export type LoadedThreads = Awaited<ReturnType<typeof loadThreads>>;

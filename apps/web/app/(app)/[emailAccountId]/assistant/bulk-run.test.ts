@@ -94,6 +94,26 @@ describe("bulk processing", () => {
   it.each([
     true,
     false,
+  ])("asks the server to leave out processed threads unless rerunning (rerun: %s)", async (rerun) => {
+    const complete = vi.fn();
+
+    await onRun(
+      "account-id",
+      { i18n, startDate: new Date(2025, 3, 1), rerun },
+      vi.fn(),
+      complete,
+    );
+    await vi.waitFor(() => expect(complete).toHaveBeenCalledWith("success", 0));
+
+    const request = vi.mocked(fetchWithAccount).mock.calls.at(0)?.at(0);
+    if (!request) throw new Error("Expected a thread request");
+    const query = new URL(request.url, "https://example.com").searchParams;
+    expect(query.get("excludeProcessed")).toBe(rerun ? null : "true");
+  });
+
+  it.each([
+    true,
+    false,
   ])("preserves the read-email filter across pages (includeRead: %s)", async (includeRead) => {
     const thread = { id: "thread-id", messages: [{ id: "message-id" }] };
     vi.mocked(fetchWithAccount)

@@ -405,6 +405,9 @@ export interface EmailProvider {
     // Outlook metadata pages otherwise make an extra Graph request per thread
     // to fill participantMessages for mail list rows.
     skipParticipantMessages?: boolean;
+    // Thread IDs from the list step go through this before any thread is
+    // fetched; the ones it returns are left out. Gmail only: Outlook ignores it.
+    excludeThreadIds?: (threadIds: string[]) => Promise<Set<string>>;
   }): Promise<{
     threads: EmailThread[];
     nextPageToken?: string;

@@ -22,6 +22,7 @@ export async function fetchThreadsPage({
   maxResults,
   pageToken,
   messageFormat,
+  excludeThreadIds,
 }: {
   query: ThreadsQuery;
   emailProvider: EmailProvider;
@@ -29,6 +30,8 @@ export async function fetchThreadsPage({
   maxResults: number;
   pageToken?: string;
   messageFormat: "full" | "metadata";
+  // Only the plain path below uses it; the others still fetch every thread.
+  excludeThreadIds?: (threadIds: string[]) => Promise<Set<string>>;
 }): Promise<{ threads: EmailThread[]; nextPageToken?: string }> {
   if (query.excludeSplits?.length) {
     if (emailProvider.name !== "google")
@@ -137,6 +140,7 @@ export async function fetchThreadsPage({
       maxResults,
       pageToken,
       messageFormat,
+      ...(excludeThreadIds ? { excludeThreadIds } : {}),
     });
   }
 

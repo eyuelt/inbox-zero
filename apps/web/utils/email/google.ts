@@ -1863,6 +1863,7 @@ export class GmailProvider implements EmailProvider {
     pageToken?: string;
     messageFormat?: "full" | "metadata";
     includeBccRecipients?: boolean;
+    excludeThreadIds?: (threadIds: string[]) => Promise<Set<string>>;
   }): Promise<{
     threads: EmailThread[];
     nextPageToken?: string;
@@ -1979,8 +1980,15 @@ export class GmailProvider implements EmailProvider {
           ),
           logger: this.logger,
         });
+        let listed = result.threads;
+        if (options.excludeThreadIds && listed?.length) {
+          const excluded = await options.excludeThreadIds(
+            listed.map((t) => t.id).filter((id): id is string => !!id),
+          );
+          listed = listed.filter((t) => !t.id || !excluded.has(t.id));
+        }
         const hydrated = await this.hydrateThreads(
-          result.threads,
+          listed,
           options.messageFormat,
           resolvedLabelIds?.some(
             (labelId) =>

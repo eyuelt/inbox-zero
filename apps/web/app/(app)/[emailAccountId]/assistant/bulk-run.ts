@@ -77,8 +77,13 @@ export async function onRun(
       ...(nextPageToken ? { nextPageToken } : {}),
     };
 
+    const params = createSearchParams(query);
+    // Without rerun, processed threads are dropped below anyway; asking the
+    // server to leave them out saves fetching them from the provider.
+    if (!rerun) params.set("excludeProcessed", "true");
+
     const response = await fetchWithAccount({
-      url: `/api/threads?${createSearchParams(query).toString()}`,
+      url: `/api/threads?${params.toString()}`,
       emailAccountId,
       init: { signal: abortController.signal },
     });
